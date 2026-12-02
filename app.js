@@ -547,12 +547,14 @@
       return `<div class="rk"><span class="no">${i + 1}</span><span class="bn" style="color:${textHex(col)}">${esc(nameOf(b[0]))}</span>
         <span class="track"><span class="fill ${tone(b[1])}" style="width:${Math.max(3, Math.abs(b[1]) / big * 100).toFixed(1)}%"></span></span><span class="bv ${tone(b[1])}">${money(b[1], { trim: true })}</span></div>`; }).join("");
     const nBooks = (day.books || []).filter((b) => b[0] !== "N/A" && b[0] !== "NB").length;
+    // a day posted at $0 with no bets listed is a day off (7/18/2024, his #daily post: "No bets today!")
+    const noBets = !(day.lines && day.lines.length) && !day.bets && !cents(pl);
     return `<div class="daycard${won ? "" : " neg"} fade">
       <div class="dc-brand">BOOST WORLD <span>DAILY P/L</span></div>
       <div class="dc-top"><div><div class="dc-date">${mdy(day.d)}</div>
           <div class="dc-sub"><span class="dc-wd">${WD[dt(day.d).getUTCDay()]}</span>${day.bets ? `<span class="chips"><span class="chip"><b>${day.bets}</b>${day.bets === 1 ? "bet" : "bets"}</span><span class="chip"><b class="up">${day.won}</b>won</span><span class="chip"><b class="down">${day.lost}</b>lost</span><span class="chip"><b>${nBooks}</b>book${nBooks === 1 ? "" : "s"}</span></span>` : ""}</div></div>
-        <div class="dc-res"><div class="w ${won ? "up" : "down"}">${cents(pl) > 0 ? "WON" : cents(pl) < 0 ? "LOST" : "EVEN"}</div><div class="a ${tone(pl)}">${money(pl)}</div>${paren}</div></div>
-      ${day.lines && day.lines.length ? `<div class="secs"${amtLen > 8 ? ` style="--an:${amtLen}"` : ""}>${secs}</div>` : `<div class="dnote">This day is its posted total; its bets weren't listed one by one.</div>`}
+        <div class="dc-res"><div class="w ${won ? "up" : "down"}">${cents(pl) > 0 ? "WON" : cents(pl) < 0 ? "LOST" : noBets ? "NO BETS" : "EVEN"}</div><div class="a ${tone(pl)}">${money(pl)}</div>${paren}</div></div>
+      ${day.lines && day.lines.length ? `<div class="secs"${amtLen > 8 ? ` style="--an:${amtLen}"` : ""}>${secs}</div>` : noBets ? `<div class="dnote">No bets this day.</div>` : `<div class="dnote">This day is its posted total; its bets weren't listed one by one.</div>`}
       ${rank.length ? `<div class="eyebrow rk-h">Each book today · best to worst</div><div class="ranks" style="--rr:${Math.ceil(rank.length / 2)}">${bars}</div>` : ""}
       ${(() => { const notes = [];
         if (cents(row[2])) notes.push(`Month adjustment ${money(row[2])}, counted in the month's total.`);
