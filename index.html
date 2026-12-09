@@ -34,7 +34,9 @@
     const v = encodeURIComponent(d.build || d.updated || Date.now());
     const css = document.createElement("link");
     css.rel = "stylesheet"; css.href = `app.css?v=${v}`;
-    css.onload = css.onerror = () => { const js = document.createElement("script"); js.src = `app.js?v=${v}`; document.body.appendChild(js); };
+    // plday.js (the day image's drawing, the very file his P/L page draws it with) before app.js, which uses it
+    const load = (src, then) => { const js = document.createElement("script"); js.src = src; if (then) js.onload = js.onerror = then; document.body.appendChild(js); };
+    css.onload = css.onerror = () => load(`plday.js?v=${v}`, () => load(`app.js?v=${v}`));
     document.head.appendChild(css);
   }).catch(() => { document.getElementById("app").innerHTML = "<div class=\"boot\">The P/L couldn't be loaded. Refresh in a moment.</div>"; });
 })();

@@ -496,6 +496,8 @@
                                                    axis: (k) => (k === 0 || (k + 1) % 5 === 0 ? String(k + 1) : "") }) } };
   }
 
+  // (since Dec 9 a day shows his Discord picture itself, drawn by plday.js: dayInput / viewDay below; this HTML card is left
+  // only for a day his post gave as a total with no bets, which has no picture)
   // a day as his Discord image draws it (Nov 18, his pick: "implement this into every screenshot for every day"): the date
   // and the result, the stats beside the weekday, the cash / bonus bets under the result; a box per book (its title bar in its
   // color, its bets and its day), then each book ranked best to worst as bars, then the month and the overall
@@ -565,6 +567,38 @@
         <div class="box${day.od < 0 ? " neg" : ""}"><div class="k">Overall P/L since ${mdy(D.since)}</div><div class="v ${tone(day.od)}">${money(day.od)}</div></div></div>
       ${cents(bonus) ? `<div class="dc-foot">Bonus bets tracked conservatively at ${pct(day.rate)} value</div>` : ""}</div>`;
   }
+  // a day as his Discord image: the very picture his P/L page draws and he copies (Dec 9, his: the day card above had stayed
+  // the Nov 18 design while his image moved on), drawn by the same file (plday.js, loaded before this one) from this day's
+  // data. dayCard above is only for a day his post gave as a total with no bets (posted_only: no image there either).
+  const LOGO = new Image();
+  LOGO.src = "logo.png";
+  function dayInput(day) {
+    const img = day.img;
+    if (!img || !window.PLDay) return null;
+    const c = (v) => Math.round((+v || 0) * 100), pairs = (l) => (l || []).map(([k, v]) => [k, c(v)]);
+    const colors = Object.assign({}, window.PLDay.COLORS);  // (his book colors over the defaults, as his page's plColors)
+    Object.entries(D.books || {}).forEach(([k, b]) => { if (b.color) colors[k] = b.color; });
+    return { public: true, date: day.d, rate: day.rate, since: D.since,
+      bets: (day.lines || []).filter((l) => !l[4]).map((l) => ({ code: l[2], cash: l[0], bonus: l[1], text: l[3] })),  // (never the "Adjustment" lines this page adds)
+      cash_c: c(day.cash), bonus_c: c(day.bonus), total_c: c(day.cash) + c(day.worth),
+      own_c: c(img.own), adj_books: pairs(img.adj), day_books: pairs(img.books), book_month: pairs(img.month),
+      month_c: c(day.md), overall_c: c(day.od), names: D.names || {}, colors, logo: LOGO };
+  }
+  // the image's fonts and logo first (a phone has no Segoe UI: Inter, the page's own font, in every weight the image uses),
+  // so the picture is drawn once, whole
+  let dayReady = null;
+  const dayAssets = () => dayReady || (dayReady = Promise.all([
+    LOGO.decode ? LOGO.decode().catch(() => {}) : Promise.resolve(),
+    ...(document.fonts ? [500, 600, 700, 800, 900].map((w) => document.fonts.load(`${w} 40px Inter`).catch(() => {})) : []),
+  ]));
+  window.plPublic = { dayInput, months: (m) => loadMonth(m) };  // (for the checks that compare it with his P/L page's)
+  function dayNotes(day, row) {  // (what the picture doesn't say: a month gap the log placed on the day, Dinger Tuesday)
+    const notes = [];
+    if (cents(row[2])) notes.push(`Month adjustment ${money(row[2])}, counted in the month's total.`);
+    D.years.flatMap((x) => x.outside || []).filter((o) => o.d === day.d && o.book).forEach((o) =>
+      notes.push(`The overall P/L also takes ${bookName(o.book)}'s Dinger Tuesday promo today (${money(o.pl)}), tracked separately until now; it isn't in any one day or month.`));
+    return notes.length ? `<div class="dnote">${notes.join("<br>")}</div>` : "";
+  }
   function viewDay(r) {
     const m = monthOf(r.m), row = dayRow(r.d), max = Math.max(1, ...m.days.map((d) => Math.abs(d[1])));
     const n = new Date(Date.UTC(+r.y, +r.m.slice(5), 0)).getUTCDate(), by = Object.fromEntries(m.days.map((d) => [+d[0].slice(8), d]));
@@ -578,8 +612,25 @@
     loadMonth(r.m).then((md) => {
       const day = md.days.find((d) => d.d === r.d), slot = document.getElementById("daycard");
       if (!slot || route().d !== r.d) return;
-      slot.innerHTML = day ? dayCard(day, row) : `<div class="dnote">This day couldn't be loaded.</div>`;
-      sendHeight();
+      const inp = day && dayInput(day);
+      if (!inp) {
+        slot.innerHTML = day ? dayCard(day, row) : `<div class="dnote">This day couldn't be loaded.</div>`;
+        sendHeight();
+        return;
+      }
+      return dayAssets().then(() => {
+        const cv = window.PLDay.day(inp), here = document.getElementById("daycard");
+        if (!here || route().d !== r.d) return;
+        if (!cv) { here.innerHTML = dayCard(day, row); sendHeight(); return; }
+        cv.className = "dayimg";
+        cv.setAttribute("role", "img");
+        cv.setAttribute("aria-label", `Boost World daily P/L, ${dayLong(day.d)}: ${money(day.pl)}`);
+        cv.dataset.drawn = "1";
+        here.innerHTML = "";
+        here.appendChild(cv);
+        here.insertAdjacentHTML("beforeend", dayNotes(day, row));
+        sendHeight();
+      });
     }).catch(() => { const slot = document.getElementById("daycard"); if (slot) slot.innerHTML = `<div class="dnote">This day couldn't be loaded. Try again in a moment.</div>`; });
     return { html, charts: {} };
   }
