@@ -54,7 +54,9 @@
   const allDays = () => D.months.flatMap((m) => m.days.map((d) => d[0]));
   const dayRow = (iso) => { const m = monthOf(iso.slice(0, 7)); return m && m.days.find((d) => d[0] === iso); };
   async function loadMonth(m) {
-    if (!monthFiles[m]) monthFiles[m] = fetch(`data/m/${m}.json`, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    // (a month that failed isn't kept: the next look asks again, so "Try again in a moment" can work; Dec 17 audit)
+    if (!monthFiles[m]) monthFiles[m] = fetch(`data/m/${m}.json`, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch((e) => { delete monthFiles[m]; throw e; });
     return monthFiles[m];
   }
 
